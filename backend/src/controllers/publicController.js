@@ -4,13 +4,18 @@ const QRCodeModel = require('../models/QRCode');
 const Menu = require('../models/Menu');
 const MenuItem = require('../models/MenuItem');
 const Category = require('../models/Category');
+const Product = require('../models/Product');
 const FeaturedSection = require('../models/FeaturedSection');
 
-// @desc    Get Public Customer Menu by QR Code Token
+// @desc    Get Public Customer Menu by QR Code Token (with Server-Side Infinite Scroll Pagination & Filtering)
 // @route   GET /api/public/menu/:token
 // @access  Public (Customer scanning QR)
 const getPublicMenuByToken = asyncHandler(async (req, res) => {
   const { token } = req.params;
+  const { page = 1, limit = 12, categoryId, search } = req.query;
+
+  const pageNum = Math.max(1, Number(page));
+  const limitNum = Math.max(1, Math.min(50, Number(limit)));
 
   // 1. Find QR Code by Token
   const qrCode = await QRCodeModel.findOne({ token })
@@ -49,43 +54,75 @@ const getPublicMenuByToken = asyncHandler(async (req, res) => {
     status: 'ACTIVE'
   }).sort({ sortOrder: 1, createdAt: 1 });
 
-  // 3. Fetch Menu Items with Product and Category details
-  const menuItems = await MenuItem.find({
-    menu: menuId,
-    available: true
-  })
-    .populate({
-      path: 'product',
-      match: { available: true },
-      populate: { path: 'category', select: 'name' }
-    })
-    .sort({ sortOrder: 1, createdAt: 1 });
-
-  // Filter out any items where product might be unavailable/null
-  const validMenuItems = menuItems.filter(item => item.product !== null);
-
-  // 4. Fetch Active, Non-Expired Featured Sections
-  const now = new Date();
-  const rawFeaturedSections = await FeaturedSection.find({
+  // 3. Server-Side Filter Products by Category & Search
+  const productFilter = {
     restaurant: restaurantId,
     branch: branchId,
-    isActive: true,
-    $and: [
-      { $or: [{ startDate: null }, { startDate: { $lte: now } }] },
-      { $or: [{ endDate: null }, { endDate: { $gte: now } }] }
-    ]
-  }).populate({
-    path: 'products',
-    match: { available: true },
-    populate: { path: 'category', select: 'name' }
-  });
+    available: true
+  };
 
-  const featuredSections = rawFeaturedSections.map(sec => ({
-    _id: sec._id,
-    title: sec.title,
-    description: sec.description,
-    products: sec.products.filter(p => p !== null)
-  }));
+  if (categoryId && categoryId !== 'ALL') {
+    productFilter.category = categoryId;
+  }
+
+  if (search && search.trim()) {
+    const searchRegex = new RegExp(search.trim(), 'i');
+    productFilter.$or = [
+      { name: searchRegex },
+      { description: searchRegex }
+    ];
+  }
+
+  const matchingProducts = await Product.find(productFilter).select('_id');
+  const matchingProductIds = matchingProducts.map(p => p._id);
+
+  // 4. Server-Side Paginated Query for Menu Items
+  const menuItemQuery = {
+    menu: menuId,
+    available: true,
+    product: { $in: matchingProductIds }
+  };
+
+  const totalMenuItems = await MenuItem.countDocuments(menuItemQuery);
+
+  const menuItems = await MenuItem.find(menuItemQuery)
+    .populate({
+      path: 'product',
+      populate: { path: 'category', select: 'name' }
+    })
+    .sort({ sortOrder: 1, createdAt: 1 })
+    .skip((pageNum - 1) * limitNum)
+    .limit(limitNum);
+
+  const validMenuItems = menuItems.filter(item => item.product !== null);
+
+  // 5. Fetch Active Featured Sections (only on Page 1)
+  let featuredSections = [];
+  if (pageNum === 1 && !search && (!categoryId || categoryId === 'ALL')) {
+    const now = new Date();
+    const rawFeaturedSections = await FeaturedSection.find({
+      restaurant: restaurantId,
+      branch: branchId,
+      isActive: true,
+      $and: [
+        { $or: [{ startDate: null }, { startDate: { $lte: now } }] },
+        { $or: [{ endDate: null }, { endDate: { $gte: now } }] }
+      ]
+    }).populate({
+      path: 'products',
+      match: { available: true },
+      populate: { path: 'category', select: 'name' }
+    });
+
+    featuredSections = rawFeaturedSections.map(sec => ({
+      _id: sec._id,
+      title: sec.title,
+      description: sec.description,
+      products: sec.products.filter(p => p !== null)
+    }));
+  }
+
+  const totalPages = Math.ceil(totalMenuItems / limitNum) || 1;
 
   return sendResponse(res, 200, 'Public menu loaded successfully', {
     tableName: qrCode.tableName || '',
@@ -115,7 +152,14 @@ const getPublicMenuByToken = asyncHandler(async (req, res) => {
       sortOrder: item.sortOrder,
       product: item.product
     })),
-    featuredSections
+    featuredSections,
+    meta: {
+      total: totalMenuItems,
+      page: pageNum,
+      limit: limitNum,
+      totalPages,
+      hasMore: pageNum < totalPages
+    }
   });
 });
 

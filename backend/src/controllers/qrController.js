@@ -82,11 +82,11 @@ const renderQRImage = asyncHandler(async (req, res) => {
   const qrUrl = `${clientUrl}/q/${qrCode.token}`;
 
   if (format === 'svg') {
-    const svgString = await QRCode.toString(qrUrl, { type: 'svg', margin: 2, width: 300 });
+    const svgString = await QRCode.toString(qrUrl, { type: 'svg', margin: 2, width: 300, errorCorrectionLevel: 'H' });
     res.setHeader('Content-Type', 'image/svg+xml');
     return res.send(svgString);
   } else {
-    const dataUrl = await QRCode.toDataURL(qrUrl, { margin: 2, width: 300 });
+    const dataUrl = await QRCode.toDataURL(qrUrl, { margin: 2, width: 300, errorCorrectionLevel: 'H' });
     return sendResponse(res, 200, 'QR image rendered', { dataUrl, url: qrUrl });
   }
 });

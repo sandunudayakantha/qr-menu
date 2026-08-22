@@ -52,8 +52,8 @@ const createProduct = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Branch ID, category, and product name are required.' });
   }
 
-  let imageUrl = '';
-  let featuredImageUrl = '';
+  let imageUrl = req.body.image || '';
+  let featuredImageUrl = req.body.featuredImage || '';
 
   if (req.files?.image) {
     const uploadedImage = await uploadToCloudinary(req.files.image[0].buffer, 'products');
@@ -99,6 +99,7 @@ const updateProduct = asyncHandler(async (req, res) => {
   if (description !== undefined) product.description = description;
   if (prepTime) product.prepTime = prepTime;
   if (available !== undefined) product.available = available === 'true' || available === true;
+  if (req.body.image !== undefined) product.image = req.body.image;
 
   if (req.files?.image) {
     const uploadedImage = await uploadToCloudinary(req.files.image[0].buffer, 'products');

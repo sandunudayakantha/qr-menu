@@ -205,8 +205,14 @@ const QRCodesPage = () => {
         )}
       </Modal>
 
-      {/* View & Export Modal */}
-      <QRModal isOpen={!!viewQR} onClose={() => setViewQR(null)} qrCode={viewQR} />
+      {/* View & Export Modal with Center Branding Overlay */}
+      <QRModal
+        isOpen={!!viewQR}
+        onClose={() => setViewQR(null)}
+        qrCode={viewQR}
+        logoUrl={activeBranch?.logo}
+        brandName={activeBranch?.name}
+      />
     </div>
   );
 };

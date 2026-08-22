@@ -40,8 +40,8 @@ const createBranch = asyncHandler(async (req, res) => {
     });
   }
 
-  let logoUrl = '';
-  let coverUrl = '';
+  let logoUrl = req.body.logo || '';
+  let coverUrl = req.body.coverImage || '';
 
   if (req.files?.logo) {
     const uploadedLogo = await uploadToCloudinary(req.files.logo[0].buffer, 'branches/logos');
@@ -71,7 +71,7 @@ const createBranch = asyncHandler(async (req, res) => {
 // @route   PUT /api/branches/:id
 // @access  Private (Owner)
 const updateBranch = asyncHandler(async (req, res) => {
-  const { name, address, phone, status, isMain } = req.body;
+  const { name, address, phone, status, isMain, logo, coverImage } = req.body;
 
   const branch = await Branch.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!branch) {
@@ -83,6 +83,8 @@ const updateBranch = asyncHandler(async (req, res) => {
   if (phone) branch.phone = phone;
   if (status) branch.status = status;
   if (isMain !== undefined) branch.isMain = isMain === 'true' || isMain === true;
+  if (logo !== undefined) branch.logo = logo;
+  if (coverImage !== undefined) branch.coverImage = coverImage;
 
   if (req.files?.logo) {
     const uploadedLogo = await uploadToCloudinary(req.files.logo[0].buffer, 'branches/logos');
@@ -97,6 +99,12 @@ const updateBranch = asyncHandler(async (req, res) => {
   await branch.save();
   return sendResponse(res, 200, 'Branch updated successfully', branch);
 });
+
+const Category = require('../models/Category');
+const Product = require('../models/Product');
+const Menu = require('../models/Menu');
+const MenuItem = require('../models/MenuItem');
+const FeaturedSection = require('../models/FeaturedSection');
 
 // @desc    Delete Branch
 // @route   DELETE /api/branches/:id
@@ -115,9 +123,175 @@ const deleteBranch = asyncHandler(async (req, res) => {
   return sendResponse(res, 200, 'Branch deleted successfully.');
 });
 
+// @desc    Import / Clone Catalog (Categories, Products, Menus, Featured) from Source Branch to Target Branch
+// @route   POST /api/branches/import
+// @access  Private (Owner)
+const importBranchCatalog = asyncHandler(async (req, res) => {
+  const {
+    sourceBranchId,
+    targetBranchId,
+    includeCategoriesAndProducts = true,
+    includeMenus = true,
+    includeFeatured = true
+  } = req.body;
+
+  if (!sourceBranchId || !targetBranchId) {
+    return res.status(400).json({ success: false, message: 'Source branch and target branch are required.' });
+  }
+
+  if (sourceBranchId === targetBranchId) {
+    return res.status(400).json({ success: false, message: 'Source branch and target branch must be different.' });
+  }
+
+  // Verify ownership of both branches
+  const sourceBranch = await Branch.findOne({ _id: sourceBranchId, restaurant: req.restaurantId });
+  const targetBranch = await Branch.findOne({ _id: targetBranchId, restaurant: req.restaurantId });
+
+  if (!sourceBranch || !targetBranch) {
+    return res.status(404).json({ success: false, message: 'Source or target branch not found or access denied.' });
+  }
+
+  const categoryIdMap = new Map(); // Old Category ID -> New Category ID
+  const productIdMap = new Map();  // Old Product ID -> New Product ID
+  const menuIdMap = new Map();     // Old Menu ID -> New Menu ID
+
+  let clonedCategoryCount = 0;
+  let clonedProductCount = 0;
+  let clonedMenuCount = 0;
+  let clonedMenuItemCount = 0;
+  let clonedFeaturedCount = 0;
+
+  // 1. Clone Categories & Products
+  if (includeCategoriesAndProducts) {
+    const sourceCategories = await Category.find({ restaurant: req.restaurantId, branch: sourceBranchId });
+    
+    for (const cat of sourceCategories) {
+      const newCat = new Category({
+        restaurant: req.restaurantId,
+        branch: targetBranchId,
+        name: cat.name,
+        description: cat.description || '',
+        icon: cat.icon || '',
+        status: cat.status || 'ACTIVE',
+        sortOrder: cat.sortOrder || 0
+      });
+      await newCat.save();
+      categoryIdMap.set(cat._id.toString(), newCat._id);
+      clonedCategoryCount++;
+    }
+
+    const sourceProducts = await Product.find({ restaurant: req.restaurantId, branch: sourceBranchId });
+
+    for (const prod of sourceProducts) {
+      const newCatId = prod.category ? categoryIdMap.get(prod.category.toString()) : null;
+      const newProd = new Product({
+        restaurant: req.restaurantId,
+        branch: targetBranchId,
+        category: newCatId || null,
+        name: prod.name,
+        description: prod.description || '',
+        prepTime: prod.prepTime || '15-20 mins',
+        image: prod.image || '',
+        featuredImage: prod.featuredImage || '',
+        available: prod.available
+      });
+      await newProd.save();
+      productIdMap.set(prod._id.toString(), newProd._id);
+      clonedProductCount++;
+    }
+  }
+
+  // 2. Clone Menus & MenuItems
+  if (includeMenus) {
+    const sourceMenus = await Menu.find({ restaurant: req.restaurantId, branch: sourceBranchId });
+
+    for (const menu of sourceMenus) {
+      const newMenu = new Menu({
+        restaurant: req.restaurantId,
+        branch: targetBranchId,
+        name: menu.name,
+        description: menu.description || '',
+        status: menu.status || 'ACTIVE'
+      });
+      await newMenu.save();
+      menuIdMap.set(menu._id.toString(), newMenu._id);
+      clonedMenuCount++;
+
+      // Clone MenuItems belonging to this menu
+      const sourceItems = await MenuItem.find({ menu: menu._id });
+      for (const item of sourceItems) {
+        const newProdId = item.product ? productIdMap.get(item.product.toString()) : null;
+        let finalProdId = newProdId;
+
+        // If products weren't cloned in this pass, try finding product by name in target branch
+        if (!finalProdId && item.product) {
+          const origProd = await Product.findById(item.product);
+          if (origProd) {
+            const existingTargetProd = await Product.findOne({
+              restaurant: req.restaurantId,
+              branch: targetBranchId,
+              name: origProd.name
+            });
+            if (existingTargetProd) finalProdId = existingTargetProd._id;
+          }
+        }
+
+        if (finalProdId) {
+          const newItem = new MenuItem({
+            menu: newMenu._id,
+            product: finalProdId,
+            price: item.price,
+            available: item.available,
+            sortOrder: item.sortOrder || 0
+          });
+          await newItem.save();
+          clonedMenuItemCount++;
+        }
+      }
+    }
+  }
+
+  // 3. Clone Featured Sections
+  if (includeFeatured) {
+    const sourceFeatured = await FeaturedSection.find({ restaurant: req.restaurantId, branch: sourceBranchId });
+
+    for (const sec of sourceFeatured) {
+      const targetProductIds = (sec.products || [])
+        .map((pId) => productIdMap.get(pId.toString()))
+        .filter(Boolean);
+
+      const newSec = new FeaturedSection({
+        restaurant: req.restaurantId,
+        branch: targetBranchId,
+        title: sec.title,
+        description: sec.description || '',
+        products: targetProductIds,
+        startDate: sec.startDate || null,
+        endDate: sec.endDate || null,
+        isActive: sec.isActive
+      });
+      await newSec.save();
+      clonedFeaturedCount++;
+    }
+  }
+
+  return sendResponse(res, 200, 'Catalog imported successfully from source branch', {
+    sourceBranch: sourceBranch.name,
+    targetBranch: targetBranch.name,
+    stats: {
+      categories: clonedCategoryCount,
+      products: clonedProductCount,
+      menus: clonedMenuCount,
+      menuItems: clonedMenuItemCount,
+      featuredSections: clonedFeaturedCount
+    }
+  });
+});
+
 module.exports = {
   getBranches,
   createBranch,
   updateBranch,
-  deleteBranch
+  deleteBranch,
+  importBranchCatalog
 };
