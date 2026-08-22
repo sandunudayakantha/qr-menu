@@ -32,7 +32,7 @@ const uploadToCloudinary = async (fileBuffer, folder = 'qr_menu') => {
     }
 
     const stream = cloudinary.uploader.upload_stream(
-      { folder, resource_type: 'auto' },
+      { folder, resource_type: 'image' },
       (error, result) => {
         if (error) return reject(error);
         resolve(result);

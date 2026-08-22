@@ -10,7 +10,7 @@ import {
   QrCodeIcon,
   TagIcon,
   BuildingOffice2Icon,
-  SparklesIcon,
+  FireIcon,
   PlusIcon,
   ArrowRightIcon
 } from '@heroicons/react/24/outline';
@@ -35,7 +35,7 @@ const OwnerDashboardPage = () => {
     { name: 'QR Codes Studio', value: stats?.totalQRCodes, icon: QrCodeIcon, link: '/qr-codes', color: 'from-cyan-500 to-blue-600' },
     { name: 'Categories', value: stats?.totalCategories, icon: TagIcon, link: '/categories', color: 'from-amber-500 to-orange-600' },
     { name: 'Branches Count', value: `${stats?.totalBranches ?? 0} / ${stats?.maxBranches ?? 3}`, icon: BuildingOffice2Icon, link: '/branches', color: 'from-purple-500 to-pink-600' },
-    { name: 'Featured Promo Sections', value: stats?.totalFeatured, icon: SparklesIcon, link: '/featured', color: 'from-rose-500 to-red-600' }
+    { name: 'Featured Promo Sections', value: stats?.totalFeatured, icon: FireIcon, link: '/featured', color: 'from-rose-500 to-red-600' }
   ];
 
   return (

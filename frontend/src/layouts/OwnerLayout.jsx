@@ -9,7 +9,7 @@ import {
   TagIcon,
   ShoppingBagIcon,
   DocumentTextIcon,
-  SparklesIcon,
+  FireIcon,
   QrCodeIcon,
   UserCircleIcon,
   SunIcon,
@@ -39,7 +39,7 @@ const OwnerLayout = () => {
     { name: 'Categories', path: '/categories', icon: TagIcon },
     { name: 'Product Catalog', path: '/products', icon: ShoppingBagIcon },
     { name: 'Menus', path: '/menus', icon: DocumentTextIcon },
-    { name: 'Featured Sections', path: '/featured', icon: SparklesIcon },
+    { name: 'Featured Sections', path: '/featured', icon: FireIcon },
     { name: 'QR Codes Studio', path: '/qr-codes', icon: QrCodeIcon },
     { name: 'My Profile', path: '/profile', icon: UserCircleIcon }
   ];

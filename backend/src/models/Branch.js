@@ -11,17 +11,20 @@ const branchSchema = new mongoose.Schema(
     name: {
       type: String,
       required: [true, 'Branch name is required'],
-      trim: true
+      trim: true,
+      maxlength: [150, 'Branch name cannot exceed 150 characters']
     },
     address: {
       type: String,
       required: [true, 'Branch address is required'],
-      trim: true
+      trim: true,
+      maxlength: [500, 'Branch address cannot exceed 500 characters']
     },
     phone: {
       type: String,
       required: [true, 'Branch phone is required'],
-      trim: true
+      trim: true,
+      maxlength: [20, 'Phone number cannot exceed 20 characters']
     },
     logo: {
       type: String,

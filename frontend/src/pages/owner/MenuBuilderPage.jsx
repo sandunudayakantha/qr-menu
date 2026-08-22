@@ -290,6 +290,13 @@ const MenuBuilderPage = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              const selectedProd = availableProducts.find((p) => p._id === selectedProductId);
+              const pName = selectedProd?.name || 'Product';
+              const pVal = Number(customPrice).toFixed(2);
+              if (!window.confirm(`Are you sure you want to add "${pName}" to this menu at LKR ${pVal}?`)) {
+                return;
+              }
+
               addItemMutation.mutate({
                 menuId,
                 productId: selectedProductId,
@@ -342,6 +349,13 @@ const MenuBuilderPage = () => {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            const pName = editItem?.product?.name || 'Product';
+            const oldP = Number(editItem?.price || 0).toFixed(2);
+            const newP = Number(editPrice || 0).toFixed(2);
+            if (!window.confirm(`Are you sure you want to update price for "${pName}" from LKR ${oldP} to LKR ${newP}?`)) {
+              return;
+            }
+
             updateItemMutation.mutate({
               id: editItem._id,
               data: { price: editPrice }

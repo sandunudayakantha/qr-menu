@@ -7,15 +7,55 @@ const Category = require('../models/Category');
 const Product = require('../models/Product');
 const FeaturedSection = require('../models/FeaturedSection');
 
+// --- Per-IP QR Token Brute-Force Protection ---
+// Tracks failed token lookups in memory per IP address.
+// After 10 failed attempts within 15 minutes, the IP is blocked.
+const failedQRAttempts = new Map();
+const QR_MAX_FAILURES = 10;
+const QR_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+
+const checkQRBruteForce = (ip) => {
+  const now = Date.now();
+  const record = failedQRAttempts.get(ip);
+  if (record && now < record.resetAt && record.count >= QR_MAX_FAILURES) {
+    return true; // blocked
+  }
+  return false;
+};
+
+const recordQRFailure = (ip) => {
+  const now = Date.now();
+  const record = failedQRAttempts.get(ip);
+  if (!record || now >= record.resetAt) {
+    failedQRAttempts.set(ip, { count: 1, resetAt: now + QR_WINDOW_MS });
+  } else {
+    failedQRAttempts.set(ip, { count: record.count + 1, resetAt: record.resetAt });
+  }
+};
+
+const resetQRFailures = (ip) => {
+  failedQRAttempts.delete(ip);
+};
+// -----------------------------------------------
+
 // @desc    Get Public Customer Menu by QR Code Token (with Server-Side Infinite Scroll Pagination & Filtering)
 // @route   GET /api/public/menu/:token
 // @access  Public (Customer scanning QR)
 const getPublicMenuByToken = asyncHandler(async (req, res) => {
   const { token } = req.params;
   const { page = 1, limit = 12, categoryId, search } = req.query;
+  const clientIp = req.ip;
 
   const pageNum = Math.max(1, Number(page));
   const limitNum = Math.max(1, Math.min(50, Number(limit)));
+
+  // Block IP if too many failed QR token attempts
+  if (checkQRBruteForce(clientIp)) {
+    return res.status(429).json({
+      success: false,
+      message: 'Too many invalid QR code attempts. Please try again in 15 minutes.'
+    });
+  }
 
   // 1. Find QR Code by Token
   const qrCode = await QRCodeModel.findOne({ token })
@@ -24,8 +64,12 @@ const getPublicMenuByToken = asyncHandler(async (req, res) => {
     .populate('menu', 'name description status');
 
   if (!qrCode) {
+    recordQRFailure(clientIp); // Track failed attempt
     return res.status(404).json({ success: false, message: 'Invalid or expired QR code.' });
   }
+
+  // Valid token found — reset failure counter for this IP
+  resetQRFailures(clientIp);
 
   if (!qrCode.isActive) {
     return res.status(403).json({ success: false, message: 'This QR code is currently inactive.' });

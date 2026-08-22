@@ -4,6 +4,9 @@ const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require('../utils/jwt');
 
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+
 // @desc    Login user (Super Admin / Restaurant Owner)
 // @route   POST /api/auth/login
 // @access  Public
@@ -16,9 +19,44 @@ const login = asyncHandler(async (req, res) => {
 
   const user = await User.findOne({ email }).select('+password');
 
-  if (!user || !(await user.comparePassword(password))) {
+  if (!user) {
     return res.status(401).json({ success: false, message: 'Invalid credentials.' });
   }
+
+  // Check if account is currently locked
+  if (user.lockUntil && user.lockUntil > Date.now()) {
+    const minutesLeft = Math.ceil((user.lockUntil - Date.now()) / 60000);
+    return res.status(423).json({
+      success: false,
+      message: `Account temporarily locked due to too many failed login attempts. Try again in ${minutesLeft} minute(s).`
+    });
+  }
+
+  const isPasswordCorrect = await user.comparePassword(password);
+
+  if (!isPasswordCorrect) {
+    // Increment failed attempts
+    user.loginAttempts = (user.loginAttempts || 0) + 1;
+
+    if (user.loginAttempts >= MAX_LOGIN_ATTEMPTS) {
+      user.lockUntil = new Date(Date.now() + LOCK_DURATION_MS);
+      await user.save();
+      return res.status(423).json({
+        success: false,
+        message: `Account locked for 15 minutes after ${MAX_LOGIN_ATTEMPTS} failed login attempts.`
+      });
+    }
+
+    await user.save();
+    return res.status(401).json({
+      success: false,
+      message: `Invalid credentials. ${MAX_LOGIN_ATTEMPTS - user.loginAttempts} attempt(s) remaining before lockout.`
+    });
+  }
+
+  // Successful login — reset lockout fields
+  user.loginAttempts = 0;
+  user.lockUntil = null;
 
   if (user.status === 'SUSPENDED') {
     return res.status(403).json({ success: false, message: 'Your account has been suspended.' });
@@ -53,10 +91,17 @@ const login = asyncHandler(async (req, res) => {
     } : null
   };
 
+  // Set refreshToken as httpOnly cookie (not accessible via JavaScript)
+  res.cookie('refreshToken', refreshToken, {
+    httpOnly: true,
+    sameSite: 'Strict',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
+  });
+
   return sendResponse(res, 200, 'Login successful', {
     user: userResponse,
-    accessToken,
-    refreshToken
+    accessToken
   });
 });
 
@@ -64,7 +109,8 @@ const login = asyncHandler(async (req, res) => {
 // @route   POST /api/auth/refresh-token
 // @access  Public
 const refreshToken = asyncHandler(async (req, res) => {
-  const { token } = req.body;
+  // Read refreshToken from httpOnly cookie
+  const token = req.cookies?.refreshToken;
 
   if (!token) {
     return res.status(400).json({ success: false, message: 'Refresh token is required.' });
@@ -79,8 +125,21 @@ const refreshToken = asyncHandler(async (req, res) => {
 
   const tokenExists = user.refreshTokens.some(rt => rt.token === token);
   if (!tokenExists) {
-    return res.status(401).json({ success: false, message: 'Invalid refresh token.' });
+    return res.status(401).json({ success: false, message: 'Invalid or revoked refresh token.' });
   }
+
+  // Rotate refresh token: remove old, issue new
+  user.refreshTokens = user.refreshTokens.filter(rt => rt.token !== token);
+  const newRefreshToken = generateRefreshToken(user._id);
+  user.refreshTokens.push({ token: newRefreshToken });
+  await user.save();
+
+  res.cookie('refreshToken', newRefreshToken, {
+    httpOnly: true,
+    sameSite: 'Strict',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 30 * 24 * 60 * 60 * 1000
+  });
 
   const newAccessToken = generateAccessToken(user._id, user.role, user.restaurantId);
 
@@ -130,11 +189,15 @@ const changePassword = asyncHandler(async (req, res) => {
 // @route   POST /api/auth/logout
 // @access  Private
 const logout = asyncHandler(async (req, res) => {
-  const { refreshToken } = req.body;
-  if (refreshToken) {
-    req.user.refreshTokens = req.user.refreshTokens.filter(rt => rt.token !== refreshToken);
+  // Read refreshToken from httpOnly cookie
+  const token = req.cookies?.refreshToken;
+  if (token) {
+    // Server-side revocation: remove from DB
+    req.user.refreshTokens = req.user.refreshTokens.filter(rt => rt.token !== token);
     await req.user.save();
   }
+  // Clear the httpOnly cookie
+  res.clearCookie('refreshToken', { httpOnly: true, sameSite: 'Strict' });
   return sendResponse(res, 200, 'Logged out successfully.');
 });
 

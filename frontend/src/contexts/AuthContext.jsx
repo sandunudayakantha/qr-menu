@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
+import { setAccessToken, clearAccessToken } from '../services/tokenStore';
+import axios from 'axios';
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
@@ -9,23 +12,28 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const verifyUser = async () => {
-      const token = localStorage.getItem('accessToken');
-      if (token) {
-        try {
-          const res = await api.get('/auth/me');
-          setUser(res.data.user);
-          localStorage.setItem('user', JSON.stringify(res.data.user));
-        } catch (err) {
-          setUser(null);
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
-          localStorage.removeItem('user');
-        }
-      } else {
+      try {
+        // Silently obtain a new accessToken from the httpOnly refresh cookie
+        const refreshRes = await axios.post(
+          `${API_BASE_URL}/auth/refresh-token`,
+          {},
+          { withCredentials: true }
+        );
+        const newAccessToken = refreshRes.data.data.accessToken;
+        setAccessToken(newAccessToken); // Store in memory, never localStorage
+
+        // Verify session and load user profile
+        const meRes = await api.get('/auth/me');
+        setUser(meRes.data.user);
+        localStorage.setItem('user', JSON.stringify(meRes.data.user));
+      } catch {
+        // No valid refresh cookie — user is not logged in
+        clearAccessToken();
         setUser(null);
         localStorage.removeItem('user');
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
 
     verifyUser();
@@ -33,25 +41,25 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
-    const { user, accessToken, refreshToken } = res.data;
-    localStorage.setItem('accessToken', accessToken);
-    localStorage.setItem('refreshToken', refreshToken);
+    const { user, accessToken } = res.data;
+
+    // Store accessToken in memory only — never localStorage
+    setAccessToken(accessToken);
+    // refreshToken is set as httpOnly cookie by the server automatically
+
     localStorage.setItem('user', JSON.stringify(user));
     setUser(user);
     return user;
   };
 
   const logout = async () => {
-    const refreshToken = localStorage.getItem('refreshToken');
     try {
-      if (refreshToken) {
-        await api.post('/auth/logout', { refreshToken });
-      }
+      // Server clears the httpOnly cookie + revokes token from DB
+      await api.post('/auth/logout');
     } catch (err) {
       console.error('Logout error:', err);
     } finally {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
+      clearAccessToken();
       localStorage.removeItem('user');
       setUser(null);
     }

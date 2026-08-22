@@ -23,12 +23,14 @@ const productSchema = new mongoose.Schema(
     name: {
       type: String,
       required: [true, 'Product name is required'],
-      trim: true
+      trim: true,
+      maxlength: [200, 'Product name cannot exceed 200 characters']
     },
     description: {
       type: String,
       default: '',
-      trim: true
+      trim: true,
+      maxlength: [2000, 'Product description cannot exceed 2000 characters']
     },
     image: {
       type: String,
@@ -36,7 +38,8 @@ const productSchema = new mongoose.Schema(
     },
     prepTime: {
       type: String,
-      default: '15-20 mins'
+      default: '15-20 mins',
+      maxlength: [50, 'Prep time cannot exceed 50 characters']
     },
     available: {
       type: Boolean,

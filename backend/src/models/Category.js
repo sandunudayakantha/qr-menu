@@ -17,7 +17,8 @@ const categorySchema = new mongoose.Schema(
     name: {
       type: String,
       required: [true, 'Category name is required'],
-      trim: true
+      trim: true,
+      maxlength: [100, 'Category name cannot exceed 100 characters']
     },
     sortOrder: {
       type: Number,

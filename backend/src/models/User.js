@@ -36,6 +36,15 @@ const userSchema = new mongoose.Schema(
       enum: ['ACTIVE', 'SUSPENDED'],
       default: 'ACTIVE'
     },
+    // Account lockout after repeated failed login attempts
+    loginAttempts: {
+      type: Number,
+      default: 0
+    },
+    lockUntil: {
+      type: Date,
+      default: null
+    },
     refreshTokens: [
       {
         token: { type: String },

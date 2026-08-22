@@ -17,16 +17,22 @@ const menuSchema = new mongoose.Schema(
     name: {
       type: String,
       required: [true, 'Menu name is required (e.g. VIP Menu, Normal Menu, Breakfast Menu)'],
-      trim: true
+      trim: true,
+      maxlength: [150, 'Menu name cannot exceed 150 characters']
     },
     description: {
       type: String,
-      default: ''
+      default: '',
+      maxlength: [1000, 'Menu description cannot exceed 1000 characters']
     },
     status: {
       type: String,
       enum: ['ACTIVE', 'INACTIVE'],
       default: 'ACTIVE'
+    },
+    isBaseMenu: {
+      type: Boolean,
+      default: false
     }
   },
   { timestamps: true }

@@ -11,7 +11,7 @@ import {
   PlusIcon,
   TrashIcon,
   PencilIcon,
-  SparklesIcon,
+  FireIcon,
   ShoppingBagIcon,
   MagnifyingGlassIcon,
   CheckIcon,
@@ -148,7 +148,14 @@ const FeaturedPage = () => {
     setModalPage(1);
   };
 
-  const toggleProductSelection = (pId) => {
+  const toggleProductSelection = (pId, pName) => {
+    const isSelected = formData.products.includes(pId);
+    const confirmMsg = isSelected
+      ? `Are you sure you want to remove "${pName || 'Product'}" from "${formData.title}"?`
+      : `Are you sure you want to add "${pName || 'Product'}" to "${formData.title}"?`;
+
+    if (!window.confirm(confirmMsg)) return;
+
     setFormData((prev) => {
       const exists = prev.products.includes(pId);
       return {
@@ -181,7 +188,7 @@ const FeaturedPage = () => {
       render: (row) => (
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 flex items-center justify-center font-bold">
-            <SparklesIcon className="w-5 h-5" />
+            <FireIcon className="w-5 h-5" />
           </div>
           <div>
             <div className="font-bold text-slate-900 dark:text-white">{row.title}</div>
@@ -366,7 +373,7 @@ const FeaturedPage = () => {
           <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-center justify-between">
             <div>
               <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <SparklesIcon className="w-4 h-4 text-amber-500" />
+                <FireIcon className="w-4 h-4 text-amber-500" />
                 {editingSection?.title}
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -402,7 +409,7 @@ const FeaturedPage = () => {
                 return (
                   <div
                     key={prod._id}
-                    onClick={() => toggleProductSelection(prod._id)}
+                    onClick={() => toggleProductSelection(prod._id, prod.name)}
                     className={`p-3 rounded-2xl border transition flex items-center justify-between gap-3 cursor-pointer ${
                       isSelected
                         ? 'bg-emerald-50/80 dark:bg-emerald-950/60 border-emerald-500'

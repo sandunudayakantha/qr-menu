@@ -13,7 +13,7 @@ import {
   PencilIcon,
   PhotoIcon,
   EyeIcon,
-  SparklesIcon,
+  FireIcon,
   CheckIcon,
   ClockIcon,
   TagIcon
@@ -274,7 +274,6 @@ const ProductsPage = () => {
               }`}
               title="Add or remove product from Featured Banners"
             >
-              <SparklesIcon className="w-4 h-4 text-amber-500" />
               <span>{featuredInCount > 0 ? `Featured (${featuredInCount})` : 'Feature'}</span>
             </button>
 
@@ -391,7 +390,7 @@ const ProductsPage = () => {
             {/* Featured Banners List */}
             <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                <SparklesIcon className="w-4 h-4 text-amber-500" />
+                <FireIcon className="w-4 h-4 text-amber-500" />
                 Featured Banners Assignment
               </h4>
               <div className="flex flex-wrap gap-2">
@@ -402,7 +401,7 @@ const ProductsPage = () => {
                     .filter((s) => s.products?.some((p) => (p._id || p) === viewingProduct._id))
                     .map((sec) => (
                       <span key={sec._id} className="px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 text-xs font-bold">
-                        ★ {sec.title}
+                        {sec.title}
                       </span>
                     ))
                 )}
@@ -417,7 +416,7 @@ const ProductsPage = () => {
                 }}
                 className="py-2.5 px-4 rounded-xl bg-amber-600 text-white font-bold text-xs hover:bg-amber-700 transition flex items-center gap-1.5"
               >
-                <SparklesIcon className="w-4 h-4" /> Feature This Product
+                <FireIcon className="w-4 h-4" /> Feature This Product
               </button>
               <button
                 onClick={() => {
@@ -454,6 +453,12 @@ const ProductsPage = () => {
                       key={section._id}
                       onClick={() => {
                         const currentProductIds = section.products?.map((p) => p._id || p) || [];
+                        const confirmMsg = isIncluded
+                          ? `Are you sure you want to remove "${featuringProduct.name}" from "${section.title}"?`
+                          : `Are you sure you want to add "${featuringProduct.name}" to "${section.title}"?`;
+
+                        if (!window.confirm(confirmMsg)) return;
+
                         const updatedIds = isIncluded
                           ? currentProductIds.filter((id) => id !== featuringProduct._id)
                           : [...currentProductIds, featuringProduct._id];
@@ -468,7 +473,7 @@ const ProductsPage = () => {
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 flex items-center justify-center font-bold flex-shrink-0">
-                          <SparklesIcon className="w-5 h-5" />
+                          <FireIcon className="w-5 h-5" />
                         </div>
                         <div>
                           <h4 className="font-bold text-xs text-slate-900 dark:text-white">{section.title}</h4>

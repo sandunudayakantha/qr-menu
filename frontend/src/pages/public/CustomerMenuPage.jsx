@@ -506,14 +506,6 @@ const CustomerMenuPage = () => {
                 </p>
               </div>
 
-              {/* Category Spec Card */}
-              <div className="p-3.5 rounded-2xl bg-black/25 backdrop-blur-lg border border-white/10 text-center shadow-inner">
-                <p className="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Category</p>
-                <p className="text-xs font-extrabold text-white truncate mt-1">
-                  {selectedProduct.category?.name || 'Gourmet'}
-                </p>
-              </div>
-
               {/* Bottom Price Bar */}
               <div className="pt-1">
                 <div className="flex flex-col items-center justify-center text-center p-4 rounded-2xl bg-gradient-to-b from-black/40 to-black/20 backdrop-blur-xl border border-white/15 shadow-2xl">
