@@ -22,6 +22,9 @@ const publicRoutes = require('./routes/publicRoutes');
 
 const app = express();
 
+// Trust proxy for rate limiters (Render/Vercel load balancers)
+app.set('trust proxy', 1);
+
 // Global Middlewares & Security Hardening
 app.use(helmet({ contentSecurityPolicy: false }));
 

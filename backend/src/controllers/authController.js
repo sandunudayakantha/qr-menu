@@ -113,10 +113,16 @@ const refreshToken = asyncHandler(async (req, res) => {
   const token = req.cookies?.refreshToken;
 
   if (!token) {
-    return res.status(400).json({ success: false, message: 'Refresh token is required.' });
+    return res.status(401).json({ success: false, message: 'Refresh token is required.' });
   }
 
-  const decoded = verifyRefreshToken(token);
+  let decoded;
+  try {
+    decoded = verifyRefreshToken(token);
+  } catch (error) {
+    return res.status(401).json({ success: false, message: 'Invalid or expired refresh token.' });
+  }
+
   const user = await User.findById(decoded.userId);
 
   if (!user) {
@@ -132,7 +138,17 @@ const refreshToken = asyncHandler(async (req, res) => {
   user.refreshTokens = user.refreshTokens.filter(rt => rt.token !== token);
   const newRefreshToken = generateRefreshToken(user._id);
   user.refreshTokens.push({ token: newRefreshToken });
-  await user.save();
+
+  try {
+    await user.save();
+  } catch (error) {
+    if (error.name === 'VersionError') {
+      // Race condition (e.g. React Strict Mode double-mount)
+      // Another request already rotated the token. Return 401 cleanly.
+      return res.status(401).json({ success: false, message: 'Token rotation race condition detected.' });
+    }
+    throw error;
+  }
 
   res.cookie('refreshToken', newRefreshToken, {
     httpOnly: true,

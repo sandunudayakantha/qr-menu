@@ -9,8 +9,12 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const initialized = React.useRef(false);
 
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+
     const verifyUser = async () => {
       try {
         // Silently obtain a new accessToken from the httpOnly refresh cookie

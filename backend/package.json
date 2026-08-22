@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "seed": "node src/utils/seed.js"
+    "seed": "node src/utils/seed.js",
+    "test": "cross-env NODE_ENV=test jest --runInBand --forceExit"
   },
   "keywords": [
     "express",
@@ -37,6 +38,10 @@
     "qrcode": "^1.5.3"
   },
   "devDependencies": {
-    "nodemon": "^3.1.0"
+    "cross-env": "^10.1.0",
+    "jest": "^30.4.2",
+    "mongodb-memory-server": "^11.2.0",
+    "nodemon": "^3.1.0",
+    "supertest": "^7.2.2"
   }
 }
