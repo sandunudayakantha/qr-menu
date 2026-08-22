@@ -28,6 +28,7 @@ const getQRCodes = asyncHandler(async (req, res) => {
   })
     .populate('menu', 'name status')
     .populate('branch', 'name')
+    .populate('restaurant', 'name')
     .sort({ createdAt: -1 });
 
   return sendResponse(res, 200, 'QR codes fetched successfully', qrCodes);
@@ -62,7 +63,8 @@ const generateQRCode = asyncHandler(async (req, res) => {
   await qrCode.save();
   const populated = await QRCodeModel.findById(qrCode._id)
     .populate('menu', 'name status')
-    .populate('branch', 'name');
+    .populate('branch', 'name')
+    .populate('restaurant', 'name');
 
   return sendResponse(res, 201, 'QR code generated successfully', populated);
 });

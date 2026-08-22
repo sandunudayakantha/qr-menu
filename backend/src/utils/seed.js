@@ -38,24 +38,40 @@ const seedData = async () => {
     console.log('[Seed] Cleared existing database records.');
 
     // 1. Create Super Admin User
+    const adminEmail = process.env.SEED_SUPER_ADMIN_EMAIL;
+    const adminPassword = process.env.SEED_SUPER_ADMIN_PASSWORD;
+    const adminName = process.env.SEED_SUPER_ADMIN_NAME || 'Super Admin';
+    
+    if (!adminEmail || !adminPassword) {
+      throw new Error('SEED_SUPER_ADMIN_EMAIL and SEED_SUPER_ADMIN_PASSWORD must be defined in .env');
+    }
+    
     const superAdmin = await User.create({
-      name: 'Super Admin',
-      email: 'admin@qrmenu.com',
-      password: 'Admin@123456',
+      name: adminName,
+      email: adminEmail,
+      password: adminPassword,
       role: 'SUPER_ADMIN',
       status: 'ACTIVE'
     });
-    console.log(`[Seed] Created Super Admin: admin@qrmenu.com / Admin@123456`);
+    console.log(`[Seed] Created Super Admin: ${adminEmail}`);
 
     // 2. Create Sample Restaurant Owner User
+    const ownerEmail = process.env.SEED_OWNER_EMAIL;
+    const ownerPassword = process.env.SEED_OWNER_PASSWORD;
+    const ownerName = process.env.SEED_OWNER_NAME || 'John Doe (Palace Bistro)';
+
+    if (!ownerEmail || !ownerPassword) {
+      throw new Error('SEED_OWNER_EMAIL and SEED_OWNER_PASSWORD must be defined in .env');
+    }
+    
     const owner = await User.create({
-      name: 'John Doe (Palace Bistro)',
-      email: 'owner@bistro.com',
-      password: 'Owner@123456',
+      name: ownerName,
+      email: ownerEmail,
+      password: ownerPassword,
       role: 'RESTAURANT_OWNER',
       status: 'ACTIVE'
     });
-    console.log(`[Seed] Created Restaurant Owner: owner@bistro.com / Owner@123456`);
+    console.log(`[Seed] Created Restaurant Owner: ${ownerEmail}`);
 
     // 3. Create Restaurant
     const restaurant = await Restaurant.create({

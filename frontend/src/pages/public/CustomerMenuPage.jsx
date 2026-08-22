@@ -10,6 +10,7 @@ import {
   XMarkIcon,
   PhoneIcon
 } from '@heroicons/react/24/solid';
+import { optimizeImage } from '../../utils/cloudinary';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -205,7 +206,7 @@ const CustomerMenuPage = () => {
       <div className="relative border-b border-slate-900 overflow-hidden bg-gradient-to-b from-[#141418] to-[#0B0B0D]">
         {branch?.coverImage && (
           <div className="absolute inset-0 opacity-15">
-            <img src={branch.coverImage} alt="Cover" className="w-full h-full object-cover" />
+            <img src={optimizeImage(branch.coverImage, 800)} alt="Cover" className="w-full h-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0D] via-[#0B0B0D]/80 to-transparent" />
           </div>
         )}
@@ -215,7 +216,7 @@ const CustomerMenuPage = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3.5">
               {branch?.logo || restaurant?.logo ? (
-                <img src={branch?.logo || restaurant?.logo} alt={restaurant?.name} className="w-16 h-16 rounded-full object-cover shadow-xl flex-shrink-0" />
+                <img src={optimizeImage(branch?.logo || restaurant?.logo, 150)} alt={restaurant?.name} className="w-16 h-16 rounded-full object-cover shadow-xl flex-shrink-0" />
               ) : (
                 <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center font-black text-2xl shadow-xl flex-shrink-0">
                   {restaurant?.name?.charAt(0) || 'R'}
@@ -329,7 +330,7 @@ const CustomerMenuPage = () => {
                         <div className="relative w-32 h-32 mb-3">
                           {prod.image ? (
                             <img
-                              src={prod.image}
+                              src={optimizeImage(prod.image, 300)}
                               alt={prod.name}
                               className="w-full h-full rounded-full object-cover group-hover:scale-105 transition-all duration-300 shadow-2xl"
                             />
@@ -389,7 +390,7 @@ const CustomerMenuPage = () => {
                     <div className="relative w-16 h-16 flex-shrink-0">
                       {prod.image ? (
                         <img
-                          src={prod.image}
+                          src={optimizeImage(prod.image, 150)}
                           alt={prod.name}
                           className="w-full h-full rounded-full object-cover transition-all shadow-lg"
                         />
@@ -484,7 +485,7 @@ const CustomerMenuPage = () => {
                 <div className="relative w-44 h-44 my-1">
                   {selectedProduct.image ? (
                     <img
-                      src={selectedProduct.image}
+                      src={optimizeImage(selectedProduct.image, 600)}
                       alt={selectedProduct.name}
                       className="w-full h-full rounded-full object-cover shadow-2xl"
                     />

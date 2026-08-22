@@ -1,6 +1,7 @@
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { AuthProvider, useAuth } from '../contexts/AuthContext';
+import { BranchProvider } from '../contexts/BranchContext';
 
 // Layouts
 import AdminLayout from '../layouts/AdminLayout';
@@ -46,62 +47,77 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   return children;
 };
 
-const AppRoutes = () => {
-  const { user } = useAuth();
+// Wrapper for all routes that need Authentication/Branch Context
+const ProviderWrapper = () => (
+  <AuthProvider>
+    <BranchProvider>
+      <Outlet />
+    </BranchProvider>
+  </AuthProvider>
+);
 
+const LoginRoute = () => {
+  const { user } = useAuth();
+  if (user) {
+    return <Navigate to={user.role === 'SUPER_ADMIN' ? '/admin' : '/dashboard'} replace />;
+  }
+  return <LoginPage />;
+};
+
+const FallbackRoute = () => {
+  const { user } = useAuth();
+  return <Navigate to={user ? (user.role === 'SUPER_ADMIN' ? '/admin' : '/dashboard') : '/login'} replace />;
+};
+
+const AppRoutes = () => {
   return (
     <Routes>
       {/* Public Customer QR Route - Instant Load Without Session Block */}
+      {/* Not wrapped in ProviderWrapper, so no /auth/me check is ever run! */}
       <Route path="/q/:token" element={<CustomerMenuPage />} />
 
-      {/* Auth Route */}
-      <Route
-        path="/login"
-        element={
-          user ? (
-            <Navigate to={user.role === 'SUPER_ADMIN' ? '/admin' : '/dashboard'} replace />
-          ) : (
-            <LoginPage />
-          )
-        }
-      />
+      {/* Auth-Aware Routes */}
+      <Route element={<ProviderWrapper />}>
+        {/* Auth Route */}
+        <Route path="/login" element={<LoginRoute />} />
 
-      {/* Super Admin Protected Routes */}
-      <Route
-        path="/admin"
-        element={
-          <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
-            <AdminLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<AdminDashboardPage />} />
-        <Route path="restaurants" element={<AdminRestaurantsPage />} />
+        {/* Super Admin Protected Routes */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
+              <AdminLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminDashboardPage />} />
+          <Route path="restaurants" element={<AdminRestaurantsPage />} />
+        </Route>
+
+        {/* Restaurant Owner Protected Routes */}
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute allowedRoles={['RESTAURANT_OWNER']}>
+              <OwnerLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route path="dashboard" element={<OwnerDashboardPage />} />
+          <Route path="branches" element={<BranchesPage />} />
+          <Route path="categories" element={<CategoriesPage />} />
+          <Route path="products" element={<ProductsPage />} />
+          <Route path="menus" element={<MenusPage />} />
+          <Route path="menus/:menuId/builder" element={<MenuBuilderPage />} />
+          <Route path="featured" element={<FeaturedPage />} />
+          <Route path="qr-codes" element={<QRCodesPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+        </Route>
+
+        {/* Fallback Catch-All */}
+        <Route path="*" element={<FallbackRoute />} />
       </Route>
-
-      {/* Restaurant Owner Protected Routes */}
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute allowedRoles={['RESTAURANT_OWNER']}>
-            <OwnerLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<OwnerDashboardPage />} />
-        <Route path="branches" element={<BranchesPage />} />
-        <Route path="categories" element={<CategoriesPage />} />
-        <Route path="products" element={<ProductsPage />} />
-        <Route path="menus" element={<MenusPage />} />
-        <Route path="menus/:menuId/builder" element={<MenuBuilderPage />} />
-        <Route path="featured" element={<FeaturedPage />} />
-        <Route path="qr-codes" element={<QRCodesPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-      </Route>
-
-      {/* Fallback Catch-All */}
-      <Route path="*" element={<Navigate to={user ? (user.role === 'SUPER_ADMIN' ? '/admin' : '/dashboard') : '/login'} replace />} />
     </Routes>
   );
 };

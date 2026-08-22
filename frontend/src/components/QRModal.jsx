@@ -12,16 +12,109 @@ const QRModal = ({ isOpen, onClose, qrCode, logoUrl, brandName }) => {
   const clientUrl = window.location.origin;
   const targetUrl = `${clientUrl}/q/${qrCode.token}`;
 
-  const downloadPNG = () => {
-    try {
+  const generatePrintLayoutDataURL = () => {
+    return new Promise((resolve) => {
       const qrCanvas = qrRef.current?.querySelector('canvas');
-      if (!qrCanvas) return;
+      if (!qrCanvas) return resolve(null);
       const dataUrl = qrCanvas.toDataURL('image/png');
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 600;
+      const ctx = canvas.getContext('2d');
+
+      // White background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Outer elegant border (slate-900)
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(15, 15, 370, 570, 16);
+      } else {
+        ctx.rect(15, 15, 370, 570);
+      }
+      ctx.stroke();
+
+      // Inner subtle border (slate-200)
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(22, 22, 356, 556, 10);
+      } else {
+        ctx.rect(22, 22, 356, 556);
+      }
+      ctx.stroke();
+
+      // Welcome Text
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 12px sans-serif';
+      ctx.textAlign = 'center';
+      if (ctx.letterSpacing !== undefined) {
+        ctx.letterSpacing = '2px';
+      }
+      ctx.fillText('WELCOME TO', 200, 85);
+
+      // Restaurant Name
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 24px sans-serif';
+      if (ctx.letterSpacing !== undefined) {
+        ctx.letterSpacing = '0px';
+      }
+      ctx.fillText(qrCode.restaurant?.name || brandName || 'Restaurant', 200, 120);
+
+      // QR Image
+      const img = new Image();
+      img.src = dataUrl;
+      img.onload = () => {
+        ctx.drawImage(img, 70, 150, 260, 260);
+
+        // Divider Line
+        ctx.beginPath();
+        ctx.moveTo(150, 450);
+        ctx.lineTo(250, 450);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Scan Instruction
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 18px sans-serif';
+        if (ctx.letterSpacing !== undefined) {
+          ctx.letterSpacing = '1px';
+        }
+        ctx.fillText('SCAN FOR DIGITAL MENU', 200, 495);
+
+        // Table Name (Elegant Italic)
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'italic 16px sans-serif';
+        if (ctx.letterSpacing !== undefined) {
+          ctx.letterSpacing = '0px';
+        }
+        const tableNameText = qrCode.tableName ? `Table: ${qrCode.tableName}` : '';
+        if (tableNameText) {
+          ctx.fillText(tableNameText, 200, 530);
+        }
+
+        resolve(canvas.toDataURL('image/png'));
+      };
+      
+      img.onerror = () => resolve(dataUrl);
+    });
+  };
+
+  const downloadPNG = async () => {
+    try {
+      const dataUrl = await generatePrintLayoutDataURL();
+      if (!dataUrl) return;
       const link = document.createElement('a');
       link.href = dataUrl;
       link.download = `QR_${qrCode.token}_${qrCode.tableName || 'menu'}.png`;
       link.click();
-      toast.success('PNG QR code with embedded logo downloaded!');
+      toast.success('Print-ready QR card downloaded!');
     } catch (err) {
       toast.error('Failed to download QR code.');
     }
@@ -51,26 +144,35 @@ const QRModal = ({ isOpen, onClose, qrCode, logoUrl, brandName }) => {
     const printWindow = window.open('', '_blank');
     const qrCanvas = qrRef.current?.querySelector('canvas');
     const dataUrl = qrCanvas ? qrCanvas.toDataURL('image/png') : '';
+    const tableNameText = qrCode.tableName ? `Table: ${qrCode.tableName}` : '';
+    const restName = qrCode.restaurant?.name || brandName || 'Restaurant';
 
     printWindow.document.write(`
       <html>
         <head>
           <title>Print QR Code - ${qrCode.tableName || 'Menu Table'}</title>
           <style>
-            body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
-            .card { border: 2px solid #000; padding: 40px; border-radius: 20px; width: 320px; }
-            h2 { margin-bottom: 5px; font-size: 24px; }
-            p { font-size: 16px; color: #555; margin-top: 0; }
-            img { width: 250px; height: 250px; }
-            .tag { margin-top: 15px; font-weight: bold; background: #eee; padding: 6px 12px; border-radius: 8px; font-size: 14px; }
+            body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #fff; text-align: center; }
+            .card { border: 2px solid #0f172a; padding: 6px; border-radius: 16px; width: 370px; height: 570px; box-sizing: border-box; }
+            .inner-border { border: 1px solid #e2e8f0; border-radius: 10px; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+            .welcome { font-size: 12px; color: #64748b; font-weight: 600; letter-spacing: 2px; margin: 0 0 5px 0; }
+            h2 { font-size: 24px; color: #0f172a; font-weight: 900; margin: 0 0 30px 0; }
+            img { width: 260px; height: 260px; margin-bottom: 20px; }
+            hr { width: 100px; border: 0; border-top: 1px solid #cbd5e1; margin: 10px 0 20px 0; }
+            h3 { font-size: 18px; color: #0f172a; font-weight: bold; margin: 0 0 10px 0; letter-spacing: 1px; }
+            .table-name { font-size: 16px; color: #64748b; font-style: italic; margin: 0; }
           </style>
         </head>
         <body>
           <div class="card">
-            <h2>Scan for Digital Menu</h2>
-            <p>${qrCode.branch?.name || brandName || 'Restaurant Branch'}</p>
-            <img src="${dataUrl}" />
-            <div class="tag">${qrCode.tableName || 'Scan & Order'}</div>
+            <div class="inner-border">
+              <p class="welcome">WELCOME TO</p>
+              <h2>${restName}</h2>
+              <img src="${dataUrl}" />
+              <hr />
+              <h3>SCAN FOR DIGITAL MENU</h3>
+              ${tableNameText ? `<p class="table-name">${tableNameText}</p>` : ''}
+            </div>
           </div>
           <script>
             window.onload = function() { window.print(); window.close(); }
