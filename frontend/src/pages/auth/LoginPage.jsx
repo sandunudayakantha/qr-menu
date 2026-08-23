@@ -51,28 +51,7 @@ const LoginPage = () => {
           </p>
         </div>
 
-        {/* Demo Credentials Alert */}
-        <div className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs space-y-2">
-          <p className="font-bold text-slate-700 dark:text-slate-300">Demo Accounts Available:</p>
-          <div className="flex justify-between">
-            <span>Super Admin:</span>
-            <button
-              onClick={() => { setEmail('admin@qrmenu.com'); setPassword('Admin@123456'); }}
-              className="text-emerald-600 font-semibold hover:underline"
-            >
-              admin@qrmenu.com
-            </button>
-          </div>
-          <div className="flex justify-between">
-            <span>Restaurant Owner:</span>
-            <button
-              onClick={() => { setEmail('owner@bistro.com'); setPassword('Owner@123456'); }}
-              className="text-emerald-600 font-semibold hover:underline"
-            >
-              owner@bistro.com
-            </button>
-          </div>
-        </div>
+
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-5">
