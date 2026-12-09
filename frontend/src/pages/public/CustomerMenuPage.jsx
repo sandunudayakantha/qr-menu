@@ -215,11 +215,59 @@ const CustomerMenuPage = () => {
     };
   }, [hasMore, isFetchingNextPage, initialLoading]);
 
+  const MenuItemSkeleton = () => (
+    <div className="p-3.5 bg-[#16161A] rounded-3xl border border-slate-800/80 shadow-xl flex gap-3.5 items-center animate-pulse">
+      <div className="w-16 h-16 rounded-full bg-slate-800/80 flex-shrink-0" />
+      <div className="flex-1 min-w-0 space-y-2">
+        <div className="h-3.5 w-36 bg-slate-800/80 rounded-full" />
+        <div className="h-2.5 w-24 bg-slate-800/50 rounded-full" />
+      </div>
+      <div className="h-4 w-20 bg-slate-800/80 rounded-full flex-shrink-0" />
+    </div>
+  );
+
   if (initialLoading && !menuData) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#0B0B0D] text-white p-6 space-y-4 font-sans">
-        <div className="w-12 h-12 border-4 border-orange-500 border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs font-bold tracking-widest text-orange-400 uppercase">Preparing Gourmet Menu...</p>
+      <div className="min-h-screen bg-[#0B0B0D] text-white pb-6 font-sans">
+        {/* Header Skeleton */}
+        <div className="border-b border-slate-900 bg-gradient-to-b from-[#141418] to-[#0B0B0D]">
+          <div className="max-w-md mx-auto px-5 pt-7 pb-6 flex flex-col items-center space-y-3.5 animate-pulse">
+            <div className="w-16 h-16 rounded-full bg-slate-800/80" />
+            <div className="space-y-2 flex flex-col items-center">
+              <div className="h-5 w-32 rounded-full bg-slate-800/80" />
+              <div className="h-3 w-24 rounded-full bg-slate-800/60" />
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 pt-0.5">
+              <div className="h-8 w-28 rounded-full bg-slate-800/60" />
+              <div className="h-8 w-28 rounded-full bg-slate-800/60" />
+            </div>
+            <div className="h-3 w-48 rounded-full bg-slate-800/40" />
+          </div>
+        </div>
+
+        {/* Sticky Search & Category Skeleton */}
+        <div className="border-b border-slate-800/90 py-3 bg-[#0B0B0D]">
+          <div className="max-w-md mx-auto px-4 space-y-3 animate-pulse">
+            <div className="h-11 w-full rounded-full bg-[#16161A] border border-slate-800" />
+            <div className="flex gap-2.5 overflow-hidden pb-1">
+              <div className="h-9 w-24 rounded-full bg-slate-800/80 flex-shrink-0" />
+              <div className="h-9 w-20 rounded-full bg-[#16161A] border border-slate-800 flex-shrink-0" />
+              <div className="h-9 w-24 rounded-full bg-[#16161A] border border-slate-800 flex-shrink-0" />
+              <div className="h-9 w-20 rounded-full bg-[#16161A] border border-slate-800 flex-shrink-0" />
+            </div>
+          </div>
+        </div>
+
+        {/* Menu Items Skeleton */}
+        <div className="max-w-md mx-auto px-4 pt-5 space-y-3">
+          <div className="flex items-center justify-between px-1 animate-pulse">
+            <div className="h-4 w-36 rounded-full bg-slate-800/80" />
+            <div className="h-3 w-12 rounded-full bg-slate-800/60" />
+          </div>
+          {[...Array(5)].map((_, idx) => (
+            <MenuItemSkeleton key={idx} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -425,7 +473,13 @@ const CustomerMenuPage = () => {
             </span>
           </div>
 
-          {menuItemsList.length === 0 && !isFetchingNextPage ? (
+          {initialLoading ? (
+            <div className="space-y-3">
+              {[...Array(4)].map((_, idx) => (
+                <MenuItemSkeleton key={idx} />
+              ))}
+            </div>
+          ) : menuItemsList.length === 0 && !isFetchingNextPage ? (
             <div className="p-10 text-center bg-[#16161A] rounded-3xl border border-slate-800 text-slate-500 text-xs">
               No gourmet items match your search.
             </div>
