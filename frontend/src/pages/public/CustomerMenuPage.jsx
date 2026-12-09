@@ -8,7 +8,8 @@ import {
   ShoppingBagIcon,
   InformationCircleIcon,
   XMarkIcon,
-  PhoneIcon
+  PhoneIcon,
+  ChevronRightIcon
 } from '@heroicons/react/24/solid';
 import { optimizeImage } from '../../utils/cloudinary';
 
@@ -82,6 +83,45 @@ const CustomerMenuPage = () => {
   const [isFetchingNextPage, setIsFetchingNextPage] = useState(false);
   const [error, setError] = useState(null);
   const loadMoreRef = useRef(null);
+
+  // Sync browser tab title and favicon to the restaurant & branch branding
+  useEffect(() => {
+    if (!menuData?.restaurant) return;
+
+    const prevTitle = document.title;
+    const restaurantName = menuData.restaurant.name || '';
+    if (restaurantName) {
+      document.title = restaurantName.replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+
+    const iconLink = document.querySelector("link[rel~='icon']");
+    const prevHref = iconLink?.getAttribute('href');
+    const prevType = iconLink?.getAttribute('type');
+
+    if (iconLink) {
+      const logoUrl = menuData.branch?.logo || menuData.restaurant?.logo;
+      if (logoUrl) {
+        iconLink.setAttribute('href', optimizeImage(logoUrl, 64));
+        iconLink.removeAttribute('type');
+      } else if (restaurantName) {
+        const initial = restaurantName.charAt(0).toUpperCase();
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#f97316"/><text x="32" y="42" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="32" fill="#ffffff">${initial}</text></svg>`;
+        iconLink.setAttribute('href', `data:image/svg+xml,${encodeURIComponent(svg)}`);
+        iconLink.setAttribute('type', 'image/svg+xml');
+      }
+    }
+
+    return () => {
+      document.title = prevTitle;
+      if (iconLink && prevHref !== undefined) {
+        if (prevHref === null) iconLink.removeAttribute('href');
+        else iconLink.setAttribute('href', prevHref);
+
+        if (prevType === null) iconLink.removeAttribute('type');
+        else iconLink.setAttribute('type', prevType);
+      }
+    };
+  }, [menuData?.restaurant, menuData?.branch]);
 
   // Reset pagination on category or search change
   const handleCategorySelect = (catId) => {
@@ -199,6 +239,9 @@ const CustomerMenuPage = () => {
   }
 
   const { restaurant, branch, menu, tableName, categories = [], featuredSections = [], meta = {} } = menuData;
+  const branchPhones = Array.isArray(branch?.phones) && branch.phones.length > 0
+    ? branch.phones.filter(Boolean)
+    : (branch?.phone ? [branch.phone] : []);
 
   return (
     <div className="min-h-screen bg-[#0B0B0D] text-white pb-4 font-sans selection:bg-orange-500 selection:text-white">
@@ -211,39 +254,51 @@ const CustomerMenuPage = () => {
           </div>
         )}
 
-        <div className="relative max-w-md mx-auto px-5 pt-8 pb-6 space-y-4">
-          {/* Top Bar: Logo & Branch Info */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3.5">
-              {branch?.logo || restaurant?.logo ? (
-                <img src={optimizeImage(branch?.logo || restaurant?.logo, 150)} alt={restaurant?.name} className="w-16 h-16 rounded-full object-cover shadow-xl flex-shrink-0" />
-              ) : (
-                <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center font-black text-2xl shadow-xl flex-shrink-0">
-                  {restaurant?.name?.charAt(0) || 'R'}
-                </div>
-              )}
-              <div>
-                <h1 className="text-lg font-black tracking-tight text-white">{restaurant?.name}</h1>
-                <p className="text-xs font-bold text-orange-400 tracking-wider uppercase mt-0.5">{branch?.name || 'Gourmet Dining'}</p>
-                {branch?.phone && (
-                  <a
-                    href={`tel:${branch.phone}`}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-300 hover:text-orange-400 mt-1.5 transition bg-white/5 hover:bg-white/10 px-2.5 py-1 rounded-full border border-white/10 shadow-sm"
-                    title={`Call ${branch.name}`}
-                  >
-                    <PhoneIcon className="w-3 h-3 text-orange-500" />
-                    <span>{branch.phone}</span>
-                  </a>
+        <div className="relative max-w-md mx-auto px-5 pt-7 pb-6 space-y-3.5">
+          {/* Top Bar: Centered Logo & Branch Info */}
+          <div className="flex flex-col items-center text-center space-y-3">
+            {branch?.logo || restaurant?.logo ? (
+              <img src={optimizeImage(branch?.logo || restaurant?.logo, 150)} alt={restaurant?.name} className="w-16 h-16 rounded-full object-cover shadow-xl flex-shrink-0 ring-2 ring-white/10" />
+            ) : (
+              <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center font-black text-2xl shadow-xl flex-shrink-0">
+                {restaurant?.name?.charAt(0)?.toUpperCase() || 'R'}
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <h1 className="text-xl font-black tracking-tight text-white capitalize">{restaurant?.name}</h1>
+              <div className="flex items-center justify-center gap-2 flex-wrap">
+                <p className="text-xs font-bold text-orange-400 tracking-wider uppercase">{branch?.name || 'Gourmet Dining'}</p>
+                {tableName && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 text-[10px] font-black uppercase tracking-wider">
+                    {tableName}
+                  </span>
                 )}
               </div>
             </div>
 
-            {tableName && (
-              <span className="px-3 py-1 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 text-[10px] font-black uppercase tracking-wider">
-                {tableName}
-              </span>
+            {branchPhones.length > 0 && (
+              <div className="flex flex-wrap justify-center gap-2 pt-0.5">
+                {branchPhones.map((phoneNumber, idx) => (
+                  <a
+                    key={`${phoneNumber}-${idx}`}
+                    href={`tel:${phoneNumber}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200 hover:text-orange-400 transition bg-white/5 hover:bg-white/10 px-3.5 py-2 rounded-full border border-white/10 shadow-sm"
+                    title={`Call ${branch?.name || 'Branch'}`}
+                  >
+                    <PhoneIcon className="w-3.5 h-3.5 text-orange-500" />
+                    <span>{phoneNumber}</span>
+                  </a>
+                ))}
+              </div>
             )}
           </div>
+
+          {branch?.specialNote && (
+            <p className="text-xs font-medium text-slate-300 text-center leading-relaxed whitespace-pre-line max-w-sm mx-auto">
+              {branch.specialNote}
+            </p>
+          )}
         </div>
       </div>
 
@@ -257,7 +312,7 @@ const CustomerMenuPage = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search sushi, rolls, beverages..."
+              placeholder="Search menu items..."
               className="w-full pl-12 pr-11 py-3 rounded-full bg-[#16161A] border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-orange-500/80 text-base md:text-xs font-medium transition shadow-inner"
             />
             {searchQuery && (
@@ -288,7 +343,7 @@ const CustomerMenuPage = () => {
               <button
                 key={cat._id}
                 onClick={() => handleCategorySelect(cat._id)}
-                className={`px-5 py-2.5 rounded-full text-xs font-black transition-all whitespace-nowrap flex-shrink-0 inline-flex items-center justify-center text-center ${
+                className={`px-5 py-2.5 rounded-full text-xs font-black transition-all whitespace-nowrap flex-shrink-0 inline-flex items-center justify-center text-center capitalize ${
                   selectedCategoryId === cat._id
                     ? 'bg-orange-500 text-white shadow-md shadow-orange-500/30'
                     : 'bg-[#16161A] text-slate-400 border border-slate-800 hover:border-slate-700 hover:text-white'
@@ -348,7 +403,7 @@ const CustomerMenuPage = () => {
 
                         {/* Price Tag */}
                         <div className="mt-3 w-full flex items-center justify-center pt-2 border-t border-slate-800">
-                          <span className="font-black text-xs text-orange-400">
+                          <span className="font-black text-sm text-orange-400">
                             LKR {itemPrice > 0 ? itemPrice.toFixed(2) : '1,850.00'}
                           </span>
                         </div>
@@ -403,16 +458,22 @@ const CustomerMenuPage = () => {
 
                     {/* Middle Info - Full Name */}
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-extrabold text-xs text-white group-hover:text-orange-400 transition leading-snug">
+                      <h4 className="font-extrabold text-xs text-white group-hover:text-orange-400 transition leading-snug capitalize">
                         {prod.name}
                       </h4>
+                      {prod.description && (
+                        <p className="text-[11px] text-slate-400 line-clamp-1 mt-0.5">
+                          {prod.description}
+                        </p>
+                      )}
                     </div>
 
-                    {/* Right Price Tag */}
-                    <div className="flex items-center flex-shrink-0">
-                      <span className="font-black text-xs text-orange-400">
+                    {/* Right Price Tag & Tap Cue */}
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <span className="font-black text-sm text-orange-400">
                         LKR {item.price ? item.price.toFixed(2) : '1,850.00'}
                       </span>
+                      <ChevronRightIcon className="w-3.5 h-3.5 text-slate-600 group-hover:text-orange-400 transition" />
                     </div>
                   </div>
                 );
@@ -429,7 +490,7 @@ const CustomerMenuPage = () => {
               </div>
             )}
             {!hasMore && menuItemsList.length > 0 && (
-              <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest block py-2">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block py-2">
                 • END OF MENU •
               </span>
             )}

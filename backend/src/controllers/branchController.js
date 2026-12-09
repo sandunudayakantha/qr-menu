@@ -3,6 +3,42 @@ const sendResponse = require('../utils/responseHandler');
 const Branch = require('../models/Branch');
 const Restaurant = require('../models/Restaurant');
 const { uploadToCloudinary } = require('../config/cloudinary');
+const { clearPublicMenuCache } = require('./publicController');
+
+const parseBranchPhones = (phonesInput, phoneInput) => {
+  if (phonesInput !== undefined) {
+    let rawList = [];
+    if (Array.isArray(phonesInput)) {
+      rawList = phonesInput;
+    } else if (typeof phonesInput === 'string') {
+      const trimmed = phonesInput.trim();
+      if (trimmed.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          rawList = Array.isArray(parsed) ? parsed : [trimmed];
+        } catch {
+          rawList = trimmed.split(',');
+        }
+      } else if (trimmed) {
+        rawList = trimmed.split(',');
+      }
+    }
+    return {
+      provided: true,
+      phones: rawList.map((p) => String(p).trim()).filter(Boolean)
+    };
+  }
+
+  if (phoneInput !== undefined) {
+    const trimmed = String(phoneInput).trim();
+    return {
+      provided: true,
+      phones: trimmed ? [trimmed] : []
+    };
+  }
+
+  return { provided: false, phones: [] };
+};
 
 // @desc    Get All Branches for Logged-In Restaurant
 // @route   GET /api/branches
@@ -22,11 +58,13 @@ const getBranches = asyncHandler(async (req, res) => {
 // @route   POST /api/branches
 // @access  Private (Owner)
 const createBranch = asyncHandler(async (req, res) => {
-  const { name, address, phone, isMain } = req.body;
+  const { name, address, phone, phones, specialNote, isMain } = req.body;
   const restaurantId = req.restaurantId;
 
-  if (!name || !address || !phone) {
-    return res.status(400).json({ success: false, message: 'Please provide branch name, address, and phone.' });
+  const { phones: normalizedPhones } = parseBranchPhones(phones, phone);
+
+  if (!name || !address || normalizedPhones.length === 0) {
+    return res.status(400).json({ success: false, message: 'Please provide branch name, address, and at least one phone number.' });
   }
 
   // 1. Check current branch count vs maxBranches limit
@@ -57,7 +95,9 @@ const createBranch = asyncHandler(async (req, res) => {
     restaurant: restaurantId,
     name,
     address,
-    phone,
+    phone: normalizedPhones[0],
+    phones: normalizedPhones,
+    specialNote: specialNote ? String(specialNote).trim() : '',
     logo: logoUrl,
     coverImage: coverUrl,
     isMain: isMain === 'true' || isMain === true
@@ -71,16 +111,25 @@ const createBranch = asyncHandler(async (req, res) => {
 // @route   PUT /api/branches/:id
 // @access  Private (Owner)
 const updateBranch = asyncHandler(async (req, res) => {
-  const { name, address, phone, status, isMain, logo, coverImage } = req.body;
+  const { name, address, phone, phones, specialNote, status, isMain, logo, coverImage } = req.body;
 
   const branch = await Branch.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!branch) {
     return res.status(404).json({ success: false, message: 'Branch not found or access denied.' });
   }
 
+  const parsedPhones = parseBranchPhones(phones, phone);
+  if (parsedPhones.provided) {
+    if (parsedPhones.phones.length === 0) {
+      return res.status(400).json({ success: false, message: 'At least one phone number is required.' });
+    }
+    branch.phones = parsedPhones.phones;
+    branch.phone = parsedPhones.phones[0];
+  }
+
   if (name) branch.name = name;
   if (address) branch.address = address;
-  if (phone) branch.phone = phone;
+  if (specialNote !== undefined) branch.specialNote = String(specialNote).trim();
   if (status) branch.status = status;
   if (isMain !== undefined) branch.isMain = isMain === 'true' || isMain === true;
   if (logo !== undefined) branch.logo = logo;
@@ -97,6 +146,7 @@ const updateBranch = asyncHandler(async (req, res) => {
   }
 
   await branch.save();
+  clearPublicMenuCache();
   return sendResponse(res, 200, 'Branch updated successfully', branch);
 });
 

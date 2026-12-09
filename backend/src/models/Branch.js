@@ -26,6 +26,22 @@ const branchSchema = new mongoose.Schema(
       trim: true,
       maxlength: [20, 'Phone number cannot exceed 20 characters']
     },
+    phones: {
+      type: [
+        {
+          type: String,
+          trim: true,
+          maxlength: [20, 'Phone number cannot exceed 20 characters']
+        }
+      ],
+      default: []
+    },
+    specialNote: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [500, 'Special note cannot exceed 500 characters']
+    },
     logo: {
       type: String,
       default: ''

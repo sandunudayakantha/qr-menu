@@ -74,7 +74,7 @@ const getPublicMenuByToken = asyncHandler(async (req, res) => {
   // 1. Find QR Code by Token
   const qrCode = await QRCodeModel.findOne({ token })
     .populate('restaurant', 'name logo coverImage status')
-    .populate('branch', 'name address phone logo coverImage status')
+    .populate('branch', 'name address phone phones specialNote logo coverImage status')
     .populate('menu', 'name description status')
     .lean();
 
@@ -191,6 +191,10 @@ const getPublicMenuByToken = asyncHandler(async (req, res) => {
 
   const totalPages = Math.ceil(totalMenuItems / limitNum) || 1;
 
+  const branchPhones = Array.isArray(qrCode.branch.phones) && qrCode.branch.phones.length > 0
+    ? qrCode.branch.phones
+    : (qrCode.branch.phone ? [qrCode.branch.phone] : []);
+
   const responseData = {
     tableName: qrCode.tableName || '',
     restaurant: {
@@ -202,7 +206,9 @@ const getPublicMenuByToken = asyncHandler(async (req, res) => {
       _id: qrCode.branch._id,
       name: qrCode.branch.name,
       address: qrCode.branch.address,
-      phone: qrCode.branch.phone,
+      phone: branchPhones[0] || '',
+      phones: branchPhones,
+      specialNote: qrCode.branch.specialNote || '',
       logo: qrCode.branch.logo,
       coverImage: qrCode.branch.coverImage
     },
@@ -235,6 +241,11 @@ const getPublicMenuByToken = asyncHandler(async (req, res) => {
   return sendResponse(res, 200, 'Public menu loaded successfully', responseData);
 });
 
+const clearPublicMenuCache = () => {
+  publicMenuCache.flushAll();
+};
+
 module.exports = {
-  getPublicMenuByToken
+  getPublicMenuByToken,
+  clearPublicMenuCache
 };

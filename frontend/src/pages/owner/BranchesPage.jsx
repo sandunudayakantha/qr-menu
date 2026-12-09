@@ -5,7 +5,7 @@ import { useBranch } from '../../contexts/BranchContext';
 import DataTable from '../../components/DataTable';
 import Modal from '../../components/Modal';
 import Badge from '../../components/Badge';
-import { FormInput, FormSelect } from '../../components/FormFields';
+import { FormInput, FormSelect, FormTextarea } from '../../components/FormFields';
 import toast from 'react-hot-toast';
 import { PlusIcon, TrashIcon, PencilIcon, PhotoIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
 
@@ -32,7 +32,8 @@ const BranchesPage = () => {
   const [formData, setFormData] = useState({
     name: '',
     address: '',
-    phone: '',
+    phones: [''],
+    specialNote: '',
     logo: '',
     coverImage: '',
     isMain: false
@@ -65,10 +66,13 @@ const BranchesPage = () => {
 
   const saveMutation = useMutation({
     mutationFn: (data) => {
+      const cleanPhones = (data.phones || []).map((p) => p.trim()).filter(Boolean);
       const payload = new FormData();
       payload.append('name', data.name);
       payload.append('address', data.address);
-      payload.append('phone', data.phone);
+      payload.append('phone', cleanPhones[0] || '');
+      payload.append('phones', JSON.stringify(cleanPhones));
+      payload.append('specialNote', data.specialNote || '');
       payload.append('isMain', data.isMain);
 
       if (logoFile) {
@@ -116,10 +120,14 @@ const BranchesPage = () => {
     setCoverFile(null);
     if (branch) {
       setEditingBranch(branch);
+      const existingPhones = Array.isArray(branch.phones) && branch.phones.length > 0
+        ? branch.phones
+        : (branch.phone ? [branch.phone] : ['']);
       setFormData({
         name: branch.name,
         address: branch.address,
-        phone: branch.phone,
+        phones: existingPhones,
+        specialNote: branch.specialNote || '',
         logo: branch.logo || '',
         coverImage: branch.coverImage || '',
         isMain: branch.isMain
@@ -128,7 +136,7 @@ const BranchesPage = () => {
       setCoverPreview(branch.coverImage || '');
     } else {
       setEditingBranch(null);
-      setFormData({ name: '', address: '', phone: '', logo: '', coverImage: '', isMain: false });
+      setFormData({ name: '', address: '', phones: [''], specialNote: '', logo: '', coverImage: '', isMain: false });
       setLogoPreview('');
       setCoverPreview('');
     }
@@ -186,7 +194,9 @@ const BranchesPage = () => {
               {row.name}
               {row.isMain && <span className="px-2 py-0.5 text-[10px] rounded-md bg-emerald-600 text-white font-bold">Main</span>}
             </div>
-            <div className="text-xs text-slate-400">{row.phone}</div>
+            <div className="text-xs text-slate-400">
+              {(row.phones?.length ? row.phones : [row.phone]).filter(Boolean).join(' • ')}
+            </div>
           </div>
         </div>
       )
@@ -202,7 +212,20 @@ const BranchesPage = () => {
         )
       )
     },
-    { header: 'Address', accessor: 'address' },
+    {
+      header: 'Address',
+      accessor: 'address',
+      render: (row) => (
+        <div className="space-y-1">
+          <div>{row.address}</div>
+          {row.specialNote && (
+            <div className="text-xs text-amber-600 dark:text-amber-400 line-clamp-2 max-w-xs">
+              Note: {row.specialNote}
+            </div>
+          )}
+        </div>
+      )
+    },
     {
       header: 'Status',
       accessor: 'status',
@@ -282,6 +305,11 @@ const BranchesPage = () => {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            const cleanPhones = (formData.phones || []).map((p) => p.trim()).filter(Boolean);
+            if (cleanPhones.length === 0) {
+              toast.error('Please provide at least one phone number.');
+              return;
+            }
             saveMutation.mutate(formData);
           }}
           className="space-y-4 max-h-[78vh] overflow-y-auto pr-1"
@@ -300,12 +328,61 @@ const BranchesPage = () => {
             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
             required
           />
-          <FormInput
-            label="Phone Number"
-            placeholder="e.g. +94 11 234 5678"
-            value={formData.phone}
-            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-            required
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                Phone Numbers
+              </label>
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, phones: [...formData.phones, ''] })}
+                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+              >
+                <PlusIcon className="w-3.5 h-3.5" />
+                Add Phone
+              </button>
+            </div>
+            <div className="space-y-2">
+              {formData.phones.map((phoneVal, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder={idx === 0 ? 'e.g. +94 11 234 5678' : 'Additional phone number'}
+                    value={phoneVal}
+                    onChange={(e) => {
+                      const updated = [...formData.phones];
+                      updated[idx] = e.target.value;
+                      setFormData({ ...formData, phones: updated });
+                    }}
+                    maxLength={20}
+                    required={idx === 0}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:outline-none transition"
+                  />
+                  {formData.phones.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = formData.phones.filter((_, i) => i !== idx);
+                        setFormData({ ...formData, phones: updated });
+                      }}
+                      className="p-2.5 rounded-xl border border-rose-200 dark:border-rose-900/50 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition flex-shrink-0"
+                      title="Remove phone number"
+                    >
+                      <TrashIcon className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <FormTextarea
+            label="Special Note (Shown on QR Menu)"
+            placeholder="e.g. 10% service charge & 18% VAT applicable on all dine-in orders."
+            value={formData.specialNote}
+            onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
+            maxLength={500}
+            rows={3}
           />
 
           {/* 1. Branch Logo Upload (Cloudinary) */}
