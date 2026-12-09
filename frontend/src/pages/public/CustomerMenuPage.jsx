@@ -258,7 +258,7 @@ const CustomerMenuPage = () => {
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search sushi, rolls, beverages..."
-              className="w-full pl-12 pr-11 py-3 rounded-full bg-[#16161A] border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-orange-500/80 text-xs font-medium transition shadow-inner"
+              className="w-full pl-12 pr-11 py-3 rounded-full bg-[#16161A] border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-orange-500/80 text-base md:text-xs font-medium transition shadow-inner"
             />
             {searchQuery && (
               <button
