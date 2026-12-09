@@ -7,6 +7,16 @@ const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = requir
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 
+const getRefreshCookieOptions = () => {
+  const isProduction = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    sameSite: isProduction ? 'None' : 'Lax',
+    secure: isProduction,
+    maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
+  };
+};
+
 // @desc    Login user (Super Admin / Restaurant Owner)
 // @route   POST /api/auth/login
 // @access  Public
@@ -92,12 +102,7 @@ const login = asyncHandler(async (req, res) => {
   };
 
   // Set refreshToken as httpOnly cookie (not accessible via JavaScript)
-  res.cookie('refreshToken', refreshToken, {
-    httpOnly: true,
-    sameSite: 'Strict',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
-  });
+  res.cookie('refreshToken', refreshToken, getRefreshCookieOptions());
 
   return sendResponse(res, 200, 'Login successful', {
     user: userResponse,
@@ -150,12 +155,7 @@ const refreshToken = asyncHandler(async (req, res) => {
     throw error;
   }
 
-  res.cookie('refreshToken', newRefreshToken, {
-    httpOnly: true,
-    sameSite: 'Strict',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 30 * 24 * 60 * 60 * 1000
-  });
+  res.cookie('refreshToken', newRefreshToken, getRefreshCookieOptions());
 
   const newAccessToken = generateAccessToken(user._id, user.role, user.restaurantId);
 
@@ -212,8 +212,9 @@ const logout = asyncHandler(async (req, res) => {
     req.user.refreshTokens = req.user.refreshTokens.filter(rt => rt.token !== token);
     await req.user.save();
   }
-  // Clear the httpOnly cookie
-  res.clearCookie('refreshToken', { httpOnly: true, sameSite: 'Strict' });
+  // Clear the httpOnly cookie (must match sameSite & secure attributes)
+  const { maxAge, ...clearCookieOptions } = getRefreshCookieOptions();
+  res.clearCookie('refreshToken', clearCookieOptions);
   return sendResponse(res, 200, 'Logged out successfully.');
 });
 
